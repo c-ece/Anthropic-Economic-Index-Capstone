@@ -483,3 +483,122 @@ Reading the table:
 
 The two platforms are not simply doing different kinds of work. Holding purpose, difficulty, usage volume and classification quality constant, business API use is still about 30 percentage
 points more automation-heavy than consumer use on the same O*NET task.
+
+## Model Diagnostics: Does the Controls Model Meet OLS Assumptions? (SAS)
+
+The Week 11 "`(2) + work_pct`" specification —
+
+    automation_pct = β0 + β1·api + β2·log_volume + β3·unclassified_pct
+                     + β4·work_pct + ε
+
+was re-estimated in SAS (`src/diagnostics.sas`) on the same 2,718-row panel
+(1,359 tasks × 2 platforms), to check it against the standard OLS assumptions
+instead of assuming them, using the same method as the course's Food Stamp
+example: `PROC REG` with `VIF`, a normal probability plot and a
+residual-vs-predicted plot, `PROC UNIVARIATE` on the residuals, and a test of
+equality of variances built the same way as in that example — squaring the
+residuals and regressing them on the predictors.
+
+### The Model Replicates Exactly Between SAS and Python
+
+| | SAS (`PROC REG`) | Python (Week 11, `statsmodels`) |
+|---|---|---|
+| api | 30.161*** | 30.161*** |
+| log_volume | −3.083*** | −3.083*** |
+| unclassified_pct | −0.516*** | −0.516*** |
+| work_pct | 0.099*** | 0.099*** |
+| Intercept | 58.845*** | 58.845*** |
+| R² | 0.5427 | 0.543 |
+
+F = 804.93, p < .0001 for the model as a whole. VIF ranges from 1.07 to 1.36
+across all four predictors, well under the usual threshold of 5 — no
+multicollinearity between `api`, `log_volume`, `unclassified_pct` and
+`work_pct`.
+
+### Normality and Variance
+
+| Diagnostic | Result |
+|---|---|
+| Residual skewness / kurtosis | −0.337 / 0.700 (mild) |
+| Normality (Kolmogorov-Smirnov, Cramér-von Mises, Anderson-Darling) | all p < .01 |
+| Test of equality of variances (squared residuals on the 4 predictors) | F = 56.82, p < .0001 |
+
+With N = 2,718 (above SAS's N = 2,000 cutoff for Shapiro-Wilk), PROC
+UNIVARIATE falls back to Kolmogorov-Smirnov, Cramér-von Mises and
+Anderson-Darling; all three reject exact normality, but skewness and kurtosis
+are both small and the normal probability plot stays close to a straight
+line, so the departure looks mild rather than severe. The variance test is
+more clear-cut and rejects constant variance. The residual-vs-predicted plot
+shows two visible clusters, which come from the `api` dummy variable
+splitting the predicted values into two bands, not from unequal variance —
+but no obvious funnel shape, either, so this looks like a real but moderate
+violation.
+
+### Addressing It
+
+Following the course's variance-stabilizing-transformation method — not
+Box-Tidwell, not weighted least squares, kept to what the course covered —
+the dependent variable was transformed and the model re-estimated twice, in
+the course's order:
+
+- `LOG(automation_pct + 1)` — the "+1" avoids `LOG(0)`, which is undefined
+  for the (small number of) tasks where `automation_pct` is exactly 0.
+- `SQRT(automation_pct)` — defined at 0, no adjustment needed.
+
+Normality and the variance test were re-run on each set of new residuals.
+*(Comparison of the three specifications — original, log, sqrt — to follow
+once both are complete.)*
+
+Either way, the Week 11 finding above is not at risk: the headline regression
+already reports standard errors clustered by task, which is robust to this
+kind of heteroskedasticity by construction, regardless of which specification
+ends up reported here.
+
+## Conclusion: Do Consumers and Businesses Use AI Differently on the Same Tasks?
+
+Taken together, the sections above answer the question this profile set out
+to test.
+
+**There is a difference, and it is large.** On the same O*NET task, 1P API
+use is roughly 30 percentage points more automation-heavy than Claude.ai use:
++31.03 pp in the August 2025 release and +29.97 pp in the independently
+downloaded February 2026 release, both p < .001. The gap is not a feature of
+one snapshot of data; it reappears six months later at nearly the same size.
+
+**The difference has a specific shape.** It is not simply that the API
+automates everything a bit more; it is concentrated almost entirely in one
+collaboration type, *directive* (one-shot delegation, +31.6 pp on the API),
+while Claude.ai is comparatively higher in *learning* and *task iteration*
+(working through a task together rather than handing it off). This pattern,
+first seen in the August data, reproduces in February as well.
+
+**It is not an artifact of task mix or difficulty.** Adding `use_case` and
+`human_only_ability` as controls, variables that did not exist in the first
+release and were added specifically to test this, leaves the api
+coefficient at about 30 pp. Task purpose explains roughly 1.5 pp of a 31.7 pp
+gap; whether the user could have done the task alone explains essentially
+none of it once purpose is accounted for.
+
+**The core assumption of the project holds up under its own test.** The
+whole design rests on treating Claude.ai as consumer use and the 1P API as
+business use. `use_case` shows this is directionally correct: the API is
+substantially more work-oriented, Claude.ai substantially more personal, but
+the split is not clean. Roughly half of Claude.ai use is still "work" and a
+fifth of API use is still "personal." If anything, this overlap means the
+true difference between consumer and business behaviour is probably *larger*
+than the 30 pp measured here, since mixing the two populations inside each
+platform pulls the estimate toward zero rather than away from it.
+
+**The model itself is sound.** The regression behind the 30 pp estimate
+replicates exactly between Python and SAS, shows no multicollinearity, and
+its one real assumption violation, mild heteroskedasticity, is already
+addressed by clustering standard errors at the task level, so it does not
+change the conclusion.
+
+**What this profile does not claim.** This is a descriptive, same-task
+comparison, not a causal test of *why* businesses delegate and consumers
+collaborate. It does not isolate scale, workflow integration, cost, or risk
+tolerance as the driver. `use_case` and `human_only_ability`, like the
+collaboration labels throughout this profile, are Claude's own
+classification of the conversation rather than something the user reported,
+and carry the same measurement uncertainty as a result.

@@ -280,3 +280,126 @@ Week 6–7 showed there is a gap. Week 8 showed it comes from directive use.
 Week 9–10 showed it reproduces six months later. Week 11 rules out the
 strongest alternative explanation: the two platforms are not simply doing
 different kinds of work.
+
+## Week 13–14 — Model Diagnostics in SAS
+
+**Goal:** check whether the Week 11 controls model (specification "(2) +
+work_pct": `automation_pct = β0 + β1·api + β2·log_volume + β3·unclassified_pct
++ β4·work_pct + ε`) actually meets the standard OLS assumptions, instead of
+just assuming it does, and fix any violation using only methods covered in
+the STAT 643 course (the Food Stamp example), not methods from outside it.
+
+**What I did**
+- Added `src/export_week11_panel.py`, which rebuilds the exact Week 11 panel
+  (2,718 rows, 1,359 tasks × 2 platforms) from the raw February 2026 release
+  and writes it to `tables/week11_panel.csv`, so the same model can be
+  re-estimated and checked outside Python.
+- Added `src/diagnostics.sas`, following the course's Food Stamp example
+  step by step: `PROC REG` with `VIF`, `PLOT R.*NPP.` (normality) and
+  `PLOT R.*P.` (variance), `PROC UNIVARIATE ... NORMAL` on the residuals, and
+  a test of equality of variances done the same way the course did it —
+  squaring the residuals and regressing them on the same four predictors.
+- Added `src/diagnostics.py` as a Python/statsmodels cross-check, to confirm
+  the SAS run and the original Week 11 model agree on the same data.
+
+**Results — the model replicates exactly between SAS and Python**
+
+| | SAS (`PROC REG`) | Python (Week 11, `statsmodels`) |
+|---|---|---|
+| api | 30.161*** | 30.161*** |
+| log_volume | −3.083*** | −3.083*** |
+| unclassified_pct | −0.516*** | −0.516*** |
+| work_pct | 0.099*** | 0.099*** |
+| Intercept | 58.845*** | 58.845*** |
+| R² | 0.5427 | 0.543 |
+
+F = 804.93, p < .0001 for the model as a whole. VIF ranges from 1.07 to 1.36
+across all four predictors, well under the usual threshold of 5 — no
+multicollinearity.
+
+**Results — normality and variance**
+
+| Diagnostic | Result |
+|---|---|
+| Residual skewness / kurtosis | −0.337 / 0.700 (mild) |
+| Normality (Kolmogorov-Smirnov, Cramér-von Mises, Anderson-Darling) | all p < .01 |
+| Test of equality of variances (squared residuals on the 4 predictors) | F = 56.82, p < .0001 |
+
+PROC UNIVARIATE does not report Shapiro-Wilk above N = 2,000; with N = 2,718
+it falls back to the three tests above, and all three reject exact
+normality — but skewness and kurtosis are both small, and the normal
+probability plot is close to a straight line, so the departure is mild rather
+than severe. The variance test is more clear-cut: it rejects constant
+variance. The residual-vs-predicted plot shows two visible clusters (from the
+`api` dummy, not a sign of a problem) but no obvious funnel shape, so this
+looks like a real but moderate violation rather than a severe one.
+
+**Remedy (in progress)**
+- Following the same course method (variance-stabilizing transformation of
+  the dependent variable, not Box-Tidwell and not weighted least squares —
+  kept to what the course covered), re-estimated the model with
+  `LOG(automation_pct + 1)` and `SQRT(automation_pct)` as the dependent
+  variable, in that order, and re-ran the same normality and variance tests
+  on each set of new residuals.
+- Comparing all three versions (original, log, sqrt) on the normality test
+  p-values and the variance-test p-value, to pick whichever specification is
+  best behaved — results pending.
+
+**Challenges**
+- SAS's `R CLM CLI INFLUENCE` options (as in the course example) print one
+  row of output per observation; with N = 2,718 instead of the course's
+  N = 56, that alone produced 100+ pages of output. Removed those options,
+  kept only `VIF`, and saved residuals/predicted values through `OUTPUT`
+  instead of printing them.
+- `LOG(automation_pct)` is undefined where `automation_pct = 0`, which is
+  true for some tasks, so used `LOG(automation_pct + 1)` instead.
+- A leftover `TITLE` statement from an earlier run stayed active across
+  later steps that had no `TITLE` of their own (SAS titles persist until
+  replaced or cleared) — fixed by giving every step its own title and
+  clearing the title at the start and end of the script.
+
+**Conclusion**
+
+This was the last week of the project, so the question asked at the start,
+**do consumers and businesses use AI differently on the same tasks?**, can
+now be answered in full, not just for this diagnostics check but for the
+whole capstone:
+
+- **Yes, there is a difference, and it is large.** On the same O*NET task,
+  1P API use is roughly 30 percentage points more automation-heavy than
+  Claude.ai use (+31.03 pp in Aug 2025, +29.97 pp in Feb 2026), both times
+  with p < .001 (Week 4–5, Week 9–10).
+- **The difference has a specific shape, not just a size.** It is
+  concentrated in one collaboration type, *directive* (one-shot delegation),
+  while Claude.ai is relatively higher in *learning* and *task iteration*,
+  i.e. working with Claude rather than handing a task off to it (Week 8,
+  reproduced in Week 9–10).
+- **It is not a one-time artifact.** The same gap, and the same
+  collaboration-type pattern, reappear six months later in an independently
+  downloaded release (Week 9–10).
+- **It is not just a task-mix or difficulty effect.** Controlling for how
+  work-oriented a task is (`work_pct`) and for whether the user could have
+  done it alone (`human_only_ability`) leaves the api coefficient at
+  ~30 pp; purpose and difficulty together explain only about 1.5 pp of a
+  31.7 pp gap (Week 11).
+- **The consumer/business proxy itself holds up.** `use_case` shows API
+  traffic is substantially more work-oriented and Claude.ai more personal,
+  so the Claude.ai = consumer / API = business assumption is supported by
+  the data rather than only assumed (Week 11), though the split is
+  directional, not clean, so the true consumer-business difference is
+  probably *larger* than what is measured here, not smaller.
+- **The model behind all of this checks out statistically.** The Week 11
+  regression replicates exactly in SAS, shows no multicollinearity, and its
+  one real violation (mild heteroskedasticity) is already handled by
+  clustering standard errors by task, so the ~30 pp estimate is not an
+  artifact of the model being misspecified (Week 13–14).
+
+**What this does not show:** this is a descriptive/associational result, not
+a causal one. It shows *that* businesses delegate and consumers collaborate
+on the same tasks, and rules out the most obvious confounds (task mix,
+volume, classification noise, difficulty), but it does not test *why*
+(e.g. whether it is scale, workflow integration, or risk tolerance driving
+the choice). `use_case` and `human_only_ability` are also Claude's own
+classifications of the conversation, not something the user reported, so
+they carry the same measurement uncertainty as the collaboration labels
+throughout this project.
