@@ -201,7 +201,7 @@ than the API.
 
 ![Negative tasks](figures/negative_tasks_dumbbell.png)
 
-**Figure 6.** The 30 most negative tasks. Blue = Claude.ai, orange = 1P API.
+**Figure 5.** The 30 most negative tasks. Blue = Claude.ai, orange = 1P API.
 In 7 tasks the API automation share is exactly 0%. The full list is in
 `tables/negative_tasks.csv`.
 
@@ -259,7 +259,7 @@ did not exist in the first release.
 
 ![Automation vs augmentation, Feb 2026](figures/feb2026_claude_vs_api.png)
 
-**Figure 7.** The same comparison as Figure 2, on the newer data. The API is
+**Figure 6.** The same comparison as Figure 2, on the newer data. The API is
 still far more automation-heavy than Claude.ai (67.6% vs 44.2%), and Claude.ai
 is still the more augmentation-heavy platform (52.8% vs 17.2%).
 
@@ -292,7 +292,7 @@ about one percentage point smaller.
 
 ![Automation gap distribution, Feb 2026](figures/feb2026_automation_gap_histogram.png)
 
-**Figure 8.** The February version of the Week 4–5 histogram. The distribution is still
+**Figure 7.** The February version of the Week 4–5 histogram. The distribution is still
 roughly bell-shaped and still sits almost entirely to the right of zero. It is
 a bit wider than the August one (sd 19.9 pp vs 16.9 pp) and has a longer left
 tail, which is the 6.7% of tasks where Claude.ai automates more.
@@ -331,7 +331,7 @@ Usage volume still does not explain the gap on its own.
 
 ![API coefficient per collaboration type, Feb 2026](figures/feb2026_collab_type_coefficients.png)
 
-**Figure 9.** The February version of Figure 4: one regression per
+**Figure 8.** The February version of Figure 4: one regression per
 collaboration type, same specification as the main model, with 95% confidence
 intervals. The shape is the same — the API gains directive and loses task
 iteration and learning.
@@ -346,7 +346,7 @@ iteration and learning.
 
 ![Replication comparison](figures/feb2026_replication_comparison.png)
 
-**Figure 10.** The two periods side by side. Each pair of bars is one
+**Figure 9.** The two periods side by side. Each pair of bars is one
 collaboration type: green is Aug 2025, purple is Feb 2026. The coefficients sit
 within about one percentage point of each other in every category — directive
 +31.6 vs +31.4, task iteration −18.0 vs −18.1, learning −13.3 vs −14.2.
@@ -404,7 +404,7 @@ tasks and the same panel as the Week 9 regression.
 
 ![What the two platforms are used for](figures/feb2026_use_case.png)
 
-**Figure 11.** Purpose of use on the same tasks. The API is far more
+**Figure 10.** Purpose of use on the same tasks. The API is far more
 work-oriented; Claude.ai carries most of the personal and coursework use.
 
 | Use case | Claude.ai | 1P API | Difference | p |
@@ -466,7 +466,7 @@ errors clustered by task.
 
 ![api coefficient across specifications](figures/feb2026_api_coefficient_controls.png)
 
-**Figure 13.** The api coefficient with 95% confidence intervals in each
+**Figure 11.** The api coefficient with 95% confidence intervals in each
 specification. It stays near 30 pp whatever is controlled for.
 
 Reading the table:
